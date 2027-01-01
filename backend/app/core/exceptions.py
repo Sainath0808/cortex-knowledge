@@ -28,6 +28,11 @@ class NotFound(CortexError):
     detail = "Resource not found"
 
 
+class Conflict(CortexError):
+    status_code = 409
+    detail = "Resource already exists"
+
+
 class InvalidRequest(CortexError):
     status_code = 400
     detail = "Invalid request"
@@ -60,3 +65,8 @@ class UpstreamAIError(CortexError):
 
     status_code = 502
     detail = "AI provider is unavailable, please retry"
+
+
+class ServiceUnavailable(CortexError):
+    status_code = 503
+    detail = "Service unavailable, please retry"

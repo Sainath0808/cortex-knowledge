@@ -10,9 +10,14 @@ function formatMetric(value) {
 export default function Dashboard() {
   const [usage, setUsage] = useState([]);
   const [evaluations, setEvaluations] = useState([]);
+  const [dataset, setDataset] = useState(null);
+  const [evaluationKind, setEvaluationKind] = useState("retrieval");
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState("");
   const [days, setDays] = useState(7);
   const [usageError, setUsageError] = useState("");
   const [evaluationError, setEvaluationError] = useState("");
+  const [datasetError, setDatasetError] = useState("");
   const [loading, setLoading] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
 
@@ -20,9 +25,10 @@ export default function Dashboard() {
     setLoading(true);
     setUsageError("");
     setEvaluationError("");
-    const [usageResult, evaluationResult] = await Promise.allSettled([
+    const [usageResult, evaluationResult, datasetResult] = await Promise.allSettled([
       api(`/admin/usage?days=${days}`),
       api("/admin/evals?limit=20"),
+      api("/admin/evals/dataset"),
     ]);
     if (usageResult.status === "fulfilled") {
       setUsage(usageResult.value);
@@ -34,6 +40,13 @@ export default function Dashboard() {
     } else {
       setEvaluationError(evaluationResult.reason.message);
     }
+    if (datasetResult.status === "fulfilled") {
+      setDataset(datasetResult.value);
+      setDatasetError("");
+    } else {
+      setDataset(null);
+      setDatasetError(datasetResult.reason.message);
+    }
     if (usageResult.status === "fulfilled" || evaluationResult.status === "fulfilled") {
       setLastUpdated(new Date());
     }
@@ -43,6 +56,30 @@ export default function Dashboard() {
   useEffect(() => {
     load();
   }, [days]);
+
+  useEffect(() => {
+    if (!evaluations.some((run) => run.status === "pending" || run.status === "running")) return;
+    const timer = setInterval(load, 5000);
+    return () => clearInterval(timer);
+  }, [days, evaluations]);
+
+  async function startEvaluation(event) {
+    event.preventDefault();
+    setStarting(true);
+    setStartError("");
+    try {
+      await api("/admin/evals", { method: "POST", body: { kind: evaluationKind } });
+      await load();
+    } catch (err) {
+      setStartError(err.message);
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  const ownEvaluationRunning = evaluations.some(
+    (run) => run.is_own && (run.status === "pending" || run.status === "running"),
+  );
 
   const summary = useMemo(() => {
     const totals = usage.reduce(
@@ -152,18 +189,64 @@ export default function Dashboard() {
       ) : null}
 
       <h3>Evaluation runs</h3>
+      <form className="evaluation-form" onSubmit={startEvaluation}>
+        <div>
+          <strong>Run the built-in sample</strong>
+          <p>
+            Evaluates your own indexed documents against the sample questions. Full evaluation
+            uses AI generation and may incur additional costs.
+          </p>
+          {dataset && (
+            <p>
+              {dataset.dataset_size} questions. Required document titles (without file extensions):
+              {" "}{dataset.required_documents.join(", ")}.
+            </p>
+          )}
+          {dataset?.missing_documents.length > 0 && (
+            <p className="evaluation-warning" role="status">
+              Upload and index these documents before running: {dataset.missing_documents.join(", ")}.
+            </p>
+          )}
+          {ownEvaluationRunning && (
+            <p role="status">Your evaluation is queued or running. Results update automatically.</p>
+          )}
+          {datasetError && <p className="error" role="alert">{datasetError}</p>}
+          {startError && <p className="error" role="alert">{startError}</p>}
+        </div>
+        <div className="evaluation-actions">
+          <label htmlFor="evaluation-kind">Evaluation type</label>
+          <select
+            id="evaluation-kind"
+            value={evaluationKind}
+            onChange={(event) => setEvaluationKind(event.target.value)}
+          >
+            <option value="retrieval">Retrieval only</option>
+            <option value="full">Retrieval and faithfulness</option>
+          </select>
+          <button
+            type="submit"
+            disabled={starting || ownEvaluationRunning || !dataset || dataset.missing_documents.length > 0}
+          >
+            {starting ? "Starting…" : "Run evaluation"}
+          </button>
+        </div>
+      </form>
       {evaluationError && <p className="error">{evaluationError}</p>}
       {evaluations.length ? (
         <div className="table-scroll">
           <table>
             <thead>
-              <tr><th>Date</th><th>Kind</th><th>Dataset size</th><th>Metrics</th></tr>
+              <tr><th>Date</th><th>Kind</th><th>Status</th><th>Dataset size</th><th>Metrics</th></tr>
             </thead>
             <tbody>
               {evaluations.map((run) => (
                 <tr key={run.id}>
                   <td>{new Date(run.created_at).toLocaleString()}</td>
                   <td>{run.kind}</td>
+                  <td>
+                    {run.status}
+                    {run.error && <div className="error">{run.error}</div>}
+                  </td>
                   <td>{run.dataset_size}</td>
                   <td>
                     <div className="eval-metrics">

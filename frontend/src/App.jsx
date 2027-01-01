@@ -39,9 +39,15 @@ export default function App() {
 
   return (
     <div className="app">
-      <header>
-        <h1>Cortex</h1>
-        <nav>
+      <header className="app-header">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">C</span>
+          <div>
+            <h1>Cortex</h1>
+            <span>Knowledge workspace</span>
+          </div>
+        </div>
+        <nav aria-label="Main navigation">
           <button className={tab === "chat" ? "active" : ""} onClick={() => setTab("chat")}>
             Chat
           </button>
@@ -63,6 +69,7 @@ export default function App() {
             </button>
           )}
           <button
+            className="logout-button"
             onClick={() => {
               setTokens(null);
               setAuthed(false);
@@ -73,19 +80,25 @@ export default function App() {
         </nav>
       </header>
       <div className="workspace-filter">
-        <label htmlFor="active-knowledge-base">Current knowledge base</label>
-        <select
-          id="active-knowledge-base"
-          value={selectedKnowledgeBaseId}
-          onChange={(event) => setSelectedKnowledgeBaseId(event.target.value)}
-        >
-          <option value="">All my documents</option>
-          {knowledgeBases.map((knowledgeBase) => (
-            <option key={knowledgeBase.id} value={knowledgeBase.id}>
-              {knowledgeBase.name}
-            </option>
-          ))}
-        </select>
+        <div>
+          <span className="workspace-eyebrow">YOUR WORKSPACE</span>
+          <p>Find answers in your knowledge</p>
+        </div>
+        <div className="workspace-select">
+          <label htmlFor="active-knowledge-base">Knowledge base</label>
+          <select
+            id="active-knowledge-base"
+            value={selectedKnowledgeBaseId}
+            onChange={(event) => setSelectedKnowledgeBaseId(event.target.value)}
+          >
+            <option value="">All my documents</option>
+            {knowledgeBases.map((knowledgeBase) => (
+              <option key={knowledgeBase.id} value={knowledgeBase.id}>
+                {knowledgeBase.name}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
       <main>
         {tab === "chat" ? (

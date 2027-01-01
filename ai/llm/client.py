@@ -12,7 +12,7 @@ from typing import Any
 from uuid import UUID
 
 import structlog
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.exceptions import UpstreamAIError
 from app.core.logging import get_logger
 from app.core.telemetry import get_tracer
@@ -37,8 +37,8 @@ logger = get_logger(__name__)
 RETRYABLE = (RateLimitError, APITimeoutError, APIConnectionError)
 
 
-def build_provider_client(settings) -> tuple[AsyncOpenAI | AsyncAzureOpenAI, str, str]:
-    """Provider seam: returns (client, chat_model, embedding_model).
+def build_provider_client(settings: Settings) -> tuple[AsyncOpenAI, str]:
+    """Return the default provider client and chat model.
 
     Everything downstream speaks the OpenAI wire protocol, so swapping Azure for
     OpenAI / an LLM gateway / Ollama is a config change, not a code change.
@@ -51,11 +51,7 @@ def build_provider_client(settings) -> tuple[AsyncOpenAI | AsyncAzureOpenAI, str
             timeout=settings.llm_timeout_seconds,
             max_retries=0,  # we own retries via tenacity
         )
-        return (
-            client,
-            settings.azure_openai_chat_deployment,
-            settings.azure_openai_embedding_deployment,
-        )
+        return client, settings.azure_openai_chat_deployment
 
     client = AsyncOpenAI(
         base_url=settings.llm_base_url or None,  # None = api.openai.com
@@ -63,7 +59,7 @@ def build_provider_client(settings) -> tuple[AsyncOpenAI | AsyncAzureOpenAI, str
         timeout=settings.llm_timeout_seconds,
         max_retries=0,
     )
-    return client, settings.llm_chat_model, settings.llm_embedding_model
+    return client, settings.llm_chat_model
 
 
 @dataclass
@@ -81,11 +77,21 @@ class ChatResult:
 class LLMClient:
     def __init__(self):
         s = get_settings()
-        self._client, self._chat_deployment, self._embed_deployment = build_provider_client(s)
+        self._client, self._chat_deployment = build_provider_client(s)
+        self._embedding_client = self._client
+        self._embed_deployment = s.embedding_model_name
         self._embed_dims = s.embedding_dimensions
-        # `dimensions` is an OpenAI/Azure API extension; local providers (Ollama)
-        # reject unknown params. base_url set + provider=openai => assume no support.
-        self._send_dimensions = s.llm_provider == "azure" or not s.llm_base_url
+        # Custom OpenAI-compatible endpoints may not support the dimensions parameter.
+        self._send_dimensions = not s.llm_embedding_base_url and (
+            s.llm_provider == "azure" or not s.llm_base_url
+        )
+        if s.llm_embedding_base_url:
+            self._embedding_client = AsyncOpenAI(
+                base_url=s.llm_embedding_base_url,
+                api_key=s.llm_embedding_api_key,
+                timeout=s.llm_timeout_seconds,
+                max_retries=0,
+            )
         self._max_attempts = s.llm_max_retries
 
     # ---------------- Chat ----------------
@@ -159,7 +165,7 @@ class LLMClient:
         )
         async def _call():
             kwargs = {"dimensions": self._embed_dims} if self._send_dimensions else {}
-            return await self._client.embeddings.create(
+            return await self._embedding_client.embeddings.create(
                 model=self._embed_deployment, input=texts, **kwargs
             )
 

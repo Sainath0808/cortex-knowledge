@@ -47,3 +47,30 @@ async def test_refresh_token_cannot_be_used_as_access(client):
     refresh = resp.json()["refresh_token"]
     resp = await client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {refresh}"})
     assert resp.status_code == 401
+
+
+async def test_viewer_can_read_but_cannot_write(client, db_session):
+    from app.db.models import User, UserRole
+    from sqlalchemy import select
+
+    await client.post(
+        "/api/v1/auth/register", json={"email": "viewer@test.com", "password": "supersecret1"}
+    )
+    user = await db_session.scalar(select(User).where(User.email == "viewer@test.com"))
+    user.role = UserRole.viewer
+    await db_session.commit()
+
+    login = await client.post(
+        "/api/v1/auth/login", json={"email": "viewer@test.com", "password": "supersecret1"}
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    read_response = await client.get("/api/v1/knowledge-bases", headers=headers)
+    write_response = await client.post(
+        "/api/v1/knowledge-bases",
+        headers=headers,
+        json={"name": "Blocked for viewer", "description": ""},
+    )
+
+    assert read_response.status_code == 200
+    assert write_response.status_code == 403

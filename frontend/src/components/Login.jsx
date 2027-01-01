@@ -25,20 +25,37 @@ export default function Login({ onLogin }) {
   return (
     <div className="login">
       <form onSubmit={submit}>
-        <h1>Cortex</h1>
-        <p>Enterprise Knowledge Copilot</p>
-        <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" />
+        <div className="login-brand">
+          <span className="brand-mark" aria-hidden="true">C</span>
+          <span>Cortex</span>
+        </div>
+        <div className="login-intro">
+          <h1>{mode === "login" ? "Welcome back" : "Create your account"}</h1>
+          <p>Your knowledge, ready when you need it.</p>
+        </div>
+        <label htmlFor="login-email">Email address</label>
         <input
+          id="login-email"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@company.com"
+          autoComplete="email"
+        />
+        <label htmlFor="login-password">Password</label>
+        <input
+          id="login-password"
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="Password"
+          placeholder="Enter your password"
+          autoComplete={mode === "login" ? "current-password" : "new-password"}
         />
         {error && <div className="error">{error}</div>}
         <button type="submit">{mode === "login" ? "Sign in" : "Create account"}</button>
-        <a onClick={() => setMode(mode === "login" ? "register" : "login")}>
+        <button type="button" className="login-switch" onClick={() => setMode(mode === "login" ? "register" : "login")}>
           {mode === "login" ? "Need an account?" : "Have an account?"}
-        </a>
+        </button>
       </form>
     </div>
   );

@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680" role="img" aria-labelledby="title description">
+  <title id="title">Cortex system architecture</title>
+  <desc id="description">React frontend and MCP clients connect to a FastAPI backend. The backend uses PostgreSQL, Redis and an asynchronous worker, Qdrant, and an LLM provider for hybrid retrieval and answer generation.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#64748b"/>
+    </marker>
+    <style>
+      text { font-family: Inter, Segoe UI, Arial, sans-serif; fill: #172033; }
+      .title { font-size: 28px; font-weight: 700; }
+      .subtitle { font-size: 14px; fill: #526179; }
+      .label { font-size: 16px; font-weight: 700; }
+      .small { font-size: 13px; fill: #526179; }
+      .box { stroke-width: 1.5; rx: 14; }
+      .arrow { fill: none; stroke: #64748b; stroke-width: 2; marker-end: url(#arrow); }
+      .dashed { stroke-dasharray: 6 5; }
+    </style>
+  </defs>
+  <rect width="1200" height="680" rx="20" fill="#f7f9fc"/>
+  <text x="44" y="52" class="title">Cortex system architecture</text>
+  <text x="44" y="78" class="subtitle">Application-controlled scope, asynchronous indexing, hybrid retrieval, and cited answers</text>
+
+  <rect x="55" y="130" width="190" height="92" class="box" fill="#e8f1ff" stroke="#8bb4f5"/>
+  <text x="150" y="166" class="label" text-anchor="middle">React + Vite</text>
+  <text x="150" y="191" class="small" text-anchor="middle">Chat · documents · admin</text>
+
+  <rect x="320" y="112" width="265" height="130" class="box" fill="#e9f8f1" stroke="#77c69a"/>
+  <text x="452" y="149" class="label" text-anchor="middle">FastAPI</text>
+  <text x="452" y="174" class="small" text-anchor="middle">Auth · API · services</text>
+  <text x="452" y="197" class="small" text-anchor="middle">Owner-scoped authorization</text>
+
+  <rect x="680" y="112" width="230" height="130" class="box" fill="#f0ebff" stroke="#a28ae8"/>
+  <text x="795" y="149" class="label" text-anchor="middle">LangGraph agent</text>
+  <text x="795" y="174" class="small" text-anchor="middle">Guard → model → tools</text>
+  <text x="795" y="197" class="small" text-anchor="middle">Tool-call budget · SSE output</text>
+
+  <rect x="990" y="112" width="165" height="130" class="box" fill="#fff3df" stroke="#e9b55d"/>
+  <text x="1072" y="149" class="label" text-anchor="middle">LLM provider</text>
+  <text x="1072" y="174" class="small" text-anchor="middle">Chat · reranking</text>
+  <text x="1072" y="197" class="small" text-anchor="middle">Embeddings</text>
+
+  <path d="M245 176 H315" class="arrow"/>
+  <path d="M585 176 H675" class="arrow"/>
+  <path d="M910 176 H985" class="arrow"/>
+  <path d="M985 218 C900 290 570 290 455 248" class="arrow dashed"/>
+  <text x="715" y="276" class="small" text-anchor="middle">Answer tokens stream back</text>
+
+  <rect x="320" y="340" width="265" height="105" class="box" fill="#e9f8f1" stroke="#77c69a"/>
+  <text x="452" y="379" class="label" text-anchor="middle">PostgreSQL</text>
+  <text x="452" y="404" class="small" text-anchor="middle">Users · documents · chunks</text>
+  <text x="452" y="426" class="small" text-anchor="middle">Conversations · usage · evals</text>
+
+  <rect x="680" y="340" width="230" height="105" class="box" fill="#e8f1ff" stroke="#8bb4f5"/>
+  <text x="795" y="379" class="label" text-anchor="middle">Qdrant</text>
+  <text x="795" y="404" class="small" text-anchor="middle">Dense vector search</text>
+  <text x="795" y="426" class="small" text-anchor="middle">Owner + knowledge-base filters</text>
+
+  <rect x="55" y="340" width="190" height="105" class="box" fill="#fff0f0" stroke="#e99a9a"/>
+  <text x="150" y="379" class="label" text-anchor="middle">Redis + arq</text>
+  <text x="150" y="404" class="small" text-anchor="middle">Job queue</text>
+  <text x="150" y="426" class="small" text-anchor="middle">Rate-limit windows</text>
+
+  <rect x="320" y="510" width="265" height="92" class="box" fill="#fff0f0" stroke="#e99a9a"/>
+  <text x="452" y="547" class="label" text-anchor="middle">Ingestion worker</text>
+  <text x="452" y="573" class="small" text-anchor="middle">Extract → chunk → embed → index</text>
+
+  <rect x="680" y="510" width="230" height="92" class="box" fill="#f0ebff" stroke="#a28ae8"/>
+  <text x="795" y="547" class="label" text-anchor="middle">Hybrid retrieval</text>
+  <text x="795" y="573" class="small" text-anchor="middle">BM25 + dense → RRF → rerank</text>
+
+  <rect x="990" y="510" width="165" height="92" class="box" fill="#f1f5f9" stroke="#aab5c4"/>
+  <text x="1072" y="547" class="label" text-anchor="middle">MCP server</text>
+  <text x="1072" y="573" class="small" text-anchor="middle">External tool clients</text>
+
+  <path d="M452 247 V334" class="arrow"/>
+  <path d="M320 202 C260 255 180 275 155 334" class="arrow"/>
+  <path d="M150 450 V500 H315" class="arrow"/>
+  <path d="M452 510 V450" class="arrow"/>
+  <path d="M585 392 H675" class="arrow"/>
+  <path d="M795 340 V248" class="arrow"/>
+  <path d="M680 390 C630 390 620 556 590 556" class="arrow"/>
+  <path d="M910 556 H985" class="arrow dashed"/>
+  <text x="600" y="650" class="small" text-anchor="middle">PostgreSQL is the source of truth; Qdrant is the searchable vector index.</text>
+</svg>

@@ -26,3 +26,8 @@ async def enqueue_ingestion(document_id: str, text: str) -> None:
 async def enqueue_reindex(document_id: str) -> None:
     queue = await get_queue()
     await queue.enqueue_job("reindex_document", document_id)
+
+
+async def enqueue_evaluation(run_id: str) -> None:
+    queue = await get_queue()
+    await queue.enqueue_job("run_evaluation", run_id)

@@ -11,7 +11,21 @@ export default function Chat({ knowledgeBaseId, onKnowledgeBaseChange }) {
   const [busy, setBusy] = useState(false);
   const [conversations, setConversations] = useState([]);
   const [historyError, setHistoryError] = useState("");
+  const [copyResult, setCopyResult] = useState({ id: null, error: "" });
   const conversationId = useRef(null);
+
+  async function copyAnswer(id, content) {
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error("Clipboard access is unavailable in this browser.");
+      }
+      await navigator.clipboard.writeText(content);
+      setCopyResult({ id, error: "" });
+    } catch (err) {
+      console.error("Could not copy the answer:", err);
+      setCopyResult({ id, error: "Could not copy the answer. Please copy the text manually." });
+    }
+  }
 
   async function loadConversations() {
     try {
@@ -112,10 +126,14 @@ export default function Chat({ knowledgeBaseId, onKnowledgeBaseChange }) {
     <div className="chat-layout">
       <aside className="conversation-sidebar">
         <button type="button" onClick={newConversation} disabled={busy}>
-          New chat
+          <span aria-hidden="true">+</span> New chat
         </button>
+        <div className="sidebar-label">RECENT CONVERSATIONS</div>
         {historyError && <div className="error">{historyError}</div>}
         <div className="conversation-list">
+          {!historyError && conversations.length === 0 && (
+            <p className="sidebar-empty">Your conversations will appear here.</p>
+          )}
           {conversations.map((conversation) => (
             <button
               type="button"
@@ -130,9 +148,20 @@ export default function Chat({ knowledgeBaseId, onKnowledgeBaseChange }) {
         </div>
       </aside>
       <div className="chat">
+        <div className="chat-heading">
+          <div>
+            <h2>Knowledge assistant</h2>
+            <p>Ask questions and explore your documents.</p>
+          </div>
+          <span className="chat-heading-badge">CORTEX AI</span>
+        </div>
         <div className="messages">
         {messages.length === 0 && (
-          <div className="hint">Ask anything about your ingested documents.</div>
+          <div className="hint">
+            <span className="hint-mark" aria-hidden="true">C</span>
+            <h3>What would you like to know?</h3>
+            <p>Ask a question about your documents to get an answer with sources.</p>
+          </div>
         )}
         {messages.map((msg, i) => (
           <div key={msg.id ?? i} className={`msg ${msg.role}`}>
@@ -159,14 +188,22 @@ export default function Chat({ knowledgeBaseId, onKnowledgeBaseChange }) {
               </div>
             )}
             {msg.role === "assistant" && msg.content && !busy && (
+              <div className="message-actions">
               <button
                 type="button"
                 className="copy-answer"
-                onClick={() => navigator.clipboard.writeText(msg.content)}
+                onClick={() => copyAnswer(msg.id ?? i, msg.content)}
                 aria-label="Copy answer"
               >
-                Copy
+                {copyResult.id === (msg.id ?? i) && !copyResult.error ? "Copied" : "Copy"}
               </button>
+              {copyResult.id === (msg.id ?? i) && copyResult.error && (
+                <span className="copy-error" role="alert">{copyResult.error}</span>
+              )}
+              {copyResult.id === (msg.id ?? i) && !copyResult.error && (
+                <span className="sr-only" role="status">Answer copied to clipboard.</span>
+              )}
+              </div>
             )}
           </div>
         ))}
@@ -175,10 +212,11 @@ export default function Chat({ knowledgeBaseId, onKnowledgeBaseChange }) {
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask Cortex…"
+            placeholder="Ask a question about your documents..."
+            aria-label="Ask Cortex"
             disabled={busy}
           />
-          <button type="submit" disabled={busy}>Send</button>
+          <button type="submit" disabled={busy}>Send <span aria-hidden="true">↑</span></button>
         </form>
       </div>
     </div>

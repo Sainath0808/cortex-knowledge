@@ -1,12 +1,73 @@
 """RAG pipeline tests with faked retrieval and LLM."""
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
-from ai.llm.client import ChatResult
+import pytest
+from app.core.config import Settings
+
+from ai.llm.client import ChatResult, LLMClient
 from ai.rag.bm25 import rank_bm25
 from ai.rag.pipeline import answer_query, build_context
 from ai.rag.reranker import rrf_merge
 from ai.rag.vectorstore import ScoredChunk
+
+
+@pytest.mark.parametrize("use_embedding_override", [False, True])
+async def test_embeddings_can_use_a_separate_provider_without_changing_chat(
+    use_embedding_override,
+):
+    settings = Settings(
+        _env_file=None,
+        llm_provider="azure",
+        azure_openai_endpoint="https://test.openai.azure.com",
+        azure_openai_api_key="test-azure-key",
+        azure_openai_chat_deployment="azure-chat",
+        azure_openai_embedding_deployment="azure-embed",
+        llm_embedding_base_url="http://model-server:8080/v1" if use_embedding_override else "",
+        llm_embedding_api_key="test-model-key" if use_embedding_override else "",
+        llm_embedding_model="local-embed",
+        embedding_dimensions=2,
+    )
+    embedding_response = SimpleNamespace(
+        data=[SimpleNamespace(embedding=[0.1, 0.2])],
+        usage=SimpleNamespace(prompt_tokens=3),
+    )
+    chat_response = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content="hello", tool_calls=[]))],
+        usage=SimpleNamespace(prompt_tokens=3, completion_tokens=1),
+    )
+    with (
+        patch("ai.llm.client.get_settings", return_value=settings),
+        patch("ai.llm.client.AsyncAzureOpenAI") as azure,
+        patch("ai.llm.client.AsyncOpenAI") as local,
+        patch.object(LLMClient, "_record", new_callable=AsyncMock),
+    ):
+        azure.return_value.chat.completions.create = AsyncMock(return_value=chat_response)
+        azure.return_value.embeddings.create = AsyncMock(return_value=embedding_response)
+        local.return_value.embeddings.create = AsyncMock(return_value=embedding_response)
+        client = LLMClient()
+
+        assert await client.embed(["sample"]) == [[0.1, 0.2]]
+        result = await client.chat([{"role": "user", "content": "hello"}])
+        assert result.content == "hello"
+        assert azure.return_value.chat.completions.create.call_args.kwargs["model"] == "azure-chat"
+        if use_embedding_override:
+            local.assert_called_once_with(
+                base_url="http://model-server:8080/v1",
+                api_key="test-model-key",
+                timeout=settings.llm_timeout_seconds,
+                max_retries=0,
+            )
+            local.return_value.embeddings.create.assert_awaited_once_with(
+                model="local-embed", input=["sample"]
+            )
+            azure.return_value.embeddings.create.assert_not_awaited()
+        else:
+            local.assert_not_called()
+            azure.return_value.embeddings.create.assert_awaited_once_with(
+                model="azure-embed", input=["sample"], dimensions=2
+            )
 
 
 def test_build_context_respects_budget(fake_chunks):
