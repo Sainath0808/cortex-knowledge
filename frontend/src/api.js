@@ -85,14 +85,17 @@ export async function streamChat(body, onEvent, signal) {
     const data = [];
     for (const line of block.split("\n")) {
       if (line.startsWith("event:")) event = line.slice(6).trim();
-      if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
+      if (line.startsWith("data:")) {
+        const value = line.slice(5);
+        data.push(value.startsWith(" ") ? value.slice(1) : value);
+      }
     }
     if (data.length) onEvent(event, data.join("\n"));
   }
 
   while (true) {
     const { value, done } = await reader.read();
-    buffer += decoder.decode(value, { stream: !done }).replace(/\r\n/g, "\n");
+    buffer = (buffer + decoder.decode(value, { stream: !done })).replace(/\r\n/g, "\n");
     let boundary = buffer.indexOf("\n\n");
     while (boundary !== -1) {
       dispatch(buffer.slice(0, boundary));

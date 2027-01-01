@@ -5,6 +5,8 @@ Failures mark the document as failed with the error message; arq retries
 transient failures automatically.
 """
 
+import asyncio
+
 from arq.connections import RedisSettings
 
 from app.core.config import get_settings
@@ -160,13 +162,59 @@ async def reindex_document(ctx: dict, document_id: str) -> str:
         raise
 
 
+async def run_evaluation(ctx: dict, run_id: str) -> str:
+    from uuid import UUID
+
+    from ai.evals.run_evals import evaluate, load_golden
+    from app.db.models import EvalRun
+    from app.db.session import async_session_factory
+
+    run_uuid = UUID(run_id)
+    async with async_session_factory() as session:
+        run = await session.get(EvalRun, run_uuid)
+        if run is None:
+            raise ValueError(f"Evaluation {run_id} no longer exists")
+        if run.status not in ("pending", "running"):
+            raise ValueError(f"Evaluation {run_id} is not active")
+        owner_id, kind = run.owner_id, run.kind
+        run.status = "running"
+        await session.commit()
+
+    try:
+        if owner_id is None:
+            raise ValueError("Evaluation owner is missing")
+        cases = load_golden()
+        if not cases:
+            raise ValueError("Evaluation dataset is empty")
+        metrics = await evaluate(cases, owner_id, skip_generation=kind == "retrieval")
+        async with async_session_factory() as session:
+            run = await session.get(EvalRun, run_uuid)
+            if run is None:
+                raise ValueError(f"Evaluation {run_id} no longer exists")
+            run.metrics = metrics
+            run.dataset_size = len(cases)
+            run.status = "completed"
+            await session.commit()
+        logger.info("evaluation_done", evaluation_id=run_id)
+        return "Evaluation completed"
+    except (Exception, asyncio.CancelledError):
+        logger.exception("evaluation_failed", evaluation_id=run_id)
+        async with async_session_factory() as session:
+            run = await session.get(EvalRun, run_uuid)
+            if run is not None:
+                run.status = "failed"
+                run.error = "Evaluation failed. Check the worker logs."
+                await session.commit()
+        raise
+
+
 async def startup(ctx: dict) -> None:
     configure_logging()
     logger.info("worker_started")
 
 
 class WorkerSettings:
-    functions = [ingest_document, reindex_document]
+    functions = [ingest_document, reindex_document, run_evaluation]
     on_startup = startup
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
     max_tries = 3

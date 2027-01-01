@@ -16,10 +16,24 @@ export default function Settings() {
 
   return (
     <section className="settings-page">
-      <h2>Settings</h2>
-      <p>Effective model and retrieval configuration loaded from the API.</p>
+      <div className="settings-content">
+      <div className="settings-heading">
+        <div>
+          <span className="settings-eyebrow">WORKSPACE CONFIGURATION</span>
+          <h2>Settings</h2>
+          <p>Review the models and retrieval settings powering your workspace.</p>
+        </div>
+        <span className="settings-read-only">Read only</span>
+      </div>
+      <div className="settings-grid">
       <article className="settings-card">
-        <h3>LLM provider</h3>
+        <div className="settings-card-heading">
+          <div>
+            <h3>Model provider</h3>
+            <p>Connection details for your language and embedding models.</p>
+          </div>
+          <span className="settings-card-icon" aria-hidden="true">01</span>
+        </div>
         <dl>
           <div><dt>Provider</dt><dd>{settings.provider}</dd></div>
           <div><dt>Chat model / deployment</dt><dd>{settings.chat_model}</dd></div>
@@ -35,7 +49,13 @@ export default function Settings() {
         </dl>
       </article>
       <article className="settings-card">
-        <h3>Generation</h3>
+        <div className="settings-card-heading">
+          <div>
+            <h3>Generation</h3>
+            <p>Parameters used when generating responses.</p>
+          </div>
+          <span className="settings-card-icon" aria-hidden="true">02</span>
+        </div>
         <dl>
           <div><dt>Temperature</dt><dd>{settings.generation.temperature}</dd></div>
           <div><dt>Maximum completion tokens</dt><dd>{settings.generation.max_completion_tokens}</dd></div>
@@ -44,7 +64,13 @@ export default function Settings() {
         </dl>
       </article>
       <article className="settings-card">
-        <h3>Retrieval and ingestion</h3>
+        <div className="settings-card-heading">
+          <div>
+            <h3>Retrieval and ingestion</h3>
+            <p>How documents are processed and relevant context is selected.</p>
+          </div>
+          <span className="settings-card-icon" aria-hidden="true">03</span>
+        </div>
         <dl>
           <div><dt>Chunking strategy</dt><dd>{settings.retrieval.chunking_strategy}</dd></div>
           <div><dt>Chunk size</dt><dd>{settings.retrieval.chunk_size_tokens} tokens</dd></div>
@@ -58,11 +84,13 @@ export default function Settings() {
           </div>
         </dl>
       </article>
+      </div>
       <p className="settings-note">
-        These values are managed through environment configuration. Update <code>.env</code>
+        These values are managed through environment configuration. Update <code>.env</code>{" "}
         and restart the API and worker to apply changes. Credentials are never returned by
         this endpoint.
       </p>
+      </div>
     </section>
   );
 }

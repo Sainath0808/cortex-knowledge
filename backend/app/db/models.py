@@ -16,10 +16,12 @@ from sqlalchemy import (
     Enum,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -178,10 +180,24 @@ class LLMUsage(Base):
 
 class EvalRun(Base):
     __tablename__ = "eval_runs"
+    __table_args__ = (
+        Index(
+            "uq_eval_runs_active_owner",
+            "owner_id",
+            unique=True,
+            postgresql_where=text("status IN ('pending', 'running')"),
+            sqlite_where=text("status IN ('pending', 'running')"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     kind: Mapped[str] = mapped_column(String(32))  # retrieval | generation
     metrics: Mapped[dict] = mapped_column(JSON, default=dict)
     dataset_size: Mapped[int] = mapped_column(Integer, default=0)
     git_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    status: Mapped[str] = mapped_column(String(16), default="completed", server_default="completed")
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

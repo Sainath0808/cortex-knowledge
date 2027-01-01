@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, UploadFile
 
-from app.api.deps import DB, CurrentUser
+from app.api.deps import DB, CurrentUser, WriteUser
 from app.schemas.api import DocumentOut, IngestTextRequest, KnowledgeBaseMoveRequest
 from app.services.document_service import DocumentService
 
@@ -14,7 +14,7 @@ router = APIRouter()
 @router.post("/upload", response_model=DocumentOut, status_code=202)
 async def upload_document(
     file: UploadFile,
-    user: CurrentUser,
+    user: WriteUser,
     db: DB,
     knowledge_base_id: UUID | None = None,
 ):
@@ -23,7 +23,7 @@ async def upload_document(
 
 
 @router.post("/text", response_model=DocumentOut, status_code=202)
-async def ingest_text(payload: IngestTextRequest, user: CurrentUser, db: DB):
+async def ingest_text(payload: IngestTextRequest, user: WriteUser, db: DB):
     return await DocumentService(db).ingest_text(
         user,
         title=payload.title,
@@ -39,15 +39,15 @@ async def list_documents(user: CurrentUser, db: DB, knowledge_base_id: UUID | No
 
 
 @router.delete("/{doc_id}", status_code=204)
-async def delete_document(doc_id: UUID, user: CurrentUser, db: DB):
+async def delete_document(doc_id: UUID, user: WriteUser, db: DB):
     await DocumentService(db).delete_document(user, doc_id)
 
 
 @router.post("/{doc_id}/reindex", response_model=DocumentOut, status_code=202)
-async def reindex_document(doc_id: UUID, user: CurrentUser, db: DB):
+async def reindex_document(doc_id: UUID, user: WriteUser, db: DB):
     return await DocumentService(db).reindex_document(user, doc_id)
 
 
 @router.patch("/{doc_id}/knowledge-base", response_model=DocumentOut)
-async def move_document(doc_id: UUID, payload: KnowledgeBaseMoveRequest, user: CurrentUser, db: DB):
+async def move_document(doc_id: UUID, payload: KnowledgeBaseMoveRequest, user: WriteUser, db: DB):
     return await DocumentService(db).move_document(user, doc_id, payload.knowledge_base_id)

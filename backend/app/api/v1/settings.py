@@ -14,19 +14,17 @@ async def get_runtime_settings(user: CurrentUser):
     settings = get_settings()
     if settings.llm_provider == "azure":
         chat_model = settings.azure_openai_chat_deployment
-        embedding_model = settings.azure_openai_embedding_deployment
         endpoint = settings.azure_openai_endpoint
         credentials_configured = bool(endpoint and settings.azure_openai_api_key)
     else:
         chat_model = settings.llm_chat_model
-        embedding_model = settings.llm_embedding_model
         endpoint = settings.llm_base_url or "https://api.openai.com/v1"
         credentials_configured = bool(settings.llm_api_key)
 
     return {
         "provider": settings.llm_provider,
         "chat_model": chat_model,
-        "embedding_model": embedding_model,
+        "embedding_model": settings.embedding_model_name,
         "endpoint_host": urlsplit(endpoint).hostname if endpoint else None,
         "credentials_configured": credentials_configured,
         "embedding_dimensions": settings.embedding_dimensions,

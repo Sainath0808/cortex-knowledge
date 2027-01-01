@@ -40,3 +40,6 @@ def require_role(*roles: UserRole):
         return user
 
     return Depends(checker)
+
+
+WriteUser = Annotated[User, require_role(UserRole.admin, UserRole.member)]

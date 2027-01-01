@@ -1,5 +1,6 @@
 """Pydantic request/response schemas (API contracts)."""
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field
@@ -119,3 +120,9 @@ class ChatResponse(BaseModel):
     answer: str
     citations: list[Citation] = []
     usage: dict = {}
+
+
+class EvaluationStartRequest(BaseModel):
+    kind: Literal["retrieval", "full"] = "retrieval"
+
+    model_config = {"extra": "forbid"}

@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter
 
 from app.api.deps import DB, CurrentUser
-from app.core.exceptions import AuthError, PermissionDenied
+from app.core.exceptions import AuthError, Conflict
 from app.core.security import create_token, decode_token, hash_password, verify_password
 from app.db.repositories.users import UserRepository
 from app.schemas.api import LoginRequest, RefreshRequest, RegisterRequest, TokenResponse, UserOut
@@ -16,7 +16,7 @@ router = APIRouter()
 async def register(payload: RegisterRequest, db: DB):
     repo = UserRepository(db)
     if await repo.get_by_email(payload.email):
-        raise PermissionDenied("Email already registered")
+        raise Conflict("Email already registered")
     user = await repo.create(email=payload.email, hashed_password=hash_password(payload.password))
     return user
 

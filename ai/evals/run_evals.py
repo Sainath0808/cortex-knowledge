@@ -35,12 +35,21 @@ def load_golden() -> list[dict]:
     ]
 
 
+def normalize_document_title(title: str) -> str:
+    path = Path(title.strip())
+    if path.suffix.casefold() in {".pdf", ".docx", ".txt", ".md", ".html"}:
+        title = path.stem
+    return title.strip().casefold()
+
+
 async def eval_retrieval(cases: list[dict], owner_id: UUID) -> dict:
     per_query = []
     for case in cases:
         hits = await retrieve(case["query"], owner_id=owner_id)
-        retrieved_docs = [h.document_title for h in hits]
-        relevant = set(case["relevant_docs"])
+        retrieved_docs = list(
+            dict.fromkeys(normalize_document_title(hit.document_title) for hit in hits)
+        )
+        relevant = {normalize_document_title(title) for title in case["relevant_docs"]}
         per_query.append(
             {
                 f"precision@{K}": precision_at_k(retrieved_docs, relevant, K),
@@ -65,6 +74,13 @@ async def eval_generation(cases: list[dict], owner_id: UUID) -> dict:
         "judged": len(valid),
         "failed": len(scores) - len(valid),
     }
+
+
+async def evaluate(cases: list[dict], owner_id: UUID, *, skip_generation: bool) -> dict:
+    metrics = await eval_retrieval(cases, owner_id)
+    if not skip_generation:
+        metrics.update(await eval_generation(cases, owner_id))
+    return metrics
 
 
 async def main(skip_generation: bool) -> None:

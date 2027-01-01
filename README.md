@@ -119,7 +119,15 @@ The UI runs at `http://localhost:5173`; the API docs are at `http://localhost:80
 If `py -3.12` is unavailable, install Python 3.12 or use an installed supported version
 by replacing `3.12` in the virtual-environment command.
 
-Demo logins: `admin@cortex.local` / `admin-password-123`, `demo@cortex.local` / `demo-password-123`.
+In the current local database, the demo logins are:
+
+- Admin: `admin@example.com` / `admin-password-123`
+- Member: `demo@example.com` / `demo-password-123`
+
+These are development credentials only. The seed script still creates
+`admin@cortex.local` and `demo@cortex.local` for a fresh database; it does not
+rename existing accounts. The login API's email validation rejects those `.local`
+addresses.
 
 ## Local LLM with Ollama (no cloud key needed)
 
@@ -140,9 +148,14 @@ LLM_EMBEDDING_MODEL=nomic-embed-text
 EMBEDDING_DIMENSIONS=768
 ```
 
-Changing the embedding model changes vector dimensions — delete the Qdrant collection
-(`curl -X DELETE localhost:6333/collections/cortex_chunks`), restart the API (it recreates
-the collection at the new size), and re-ingest documents.
+To keep Azure OpenAI for chat and use a local OpenAI-compatible server just for embeddings,
+keep `LLM_PROVIDER=azure` and set `LLM_EMBEDDING_BASE_URL`, `LLM_EMBEDDING_API_KEY`,
+`LLM_EMBEDDING_MODEL`, and `EMBEDDING_DIMENSIONS`. In Docker, use the model server's
+Compose service address (such as `http://ollama:11434/v1`), not `localhost`.
+
+When changing embedding models, set `QDRANT_COLLECTION` to a new collection name and
+match `EMBEDDING_DIMENSIONS` to the new model. Restart the API and worker, then re-index
+your documents. Vectors from different models should not be mixed, even at the same size.
 
 Retrieval is restricted to the authenticated user's documents. For an existing Qdrant
 collection created before owner metadata was added, run
@@ -153,10 +166,10 @@ PostgreSQL and Qdrant. MCP and evaluation commands also require `MCP_OWNER_ID` a
 ## Example API requests
 
 ```bash
-# Login
+# Login (using the member account in the current local database)
 curl -X POST localhost:8000/api/v1/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"email":"demo@cortex.local","password":"demo-password-123"}'
+  -d '{"email":"demo@example.com","password":"demo-password-123"}'
 
 # Ingest text (async — worker embeds and indexes it)
 curl -X POST localhost:8000/api/v1/documents/text \
@@ -184,14 +197,23 @@ pytest -q                          # unit + API tests (LLM faked, SQLite in-memo
 python -m ai.evals.run_evals       # retrieval metrics + LLM-judge faithfulness
 ```
 
-Before running evaluations, set `EVAL_OWNER_ID` in `.env` to the UUID of the account
-holding the evaluation corpus. The evaluator does not search across users.
+Admins can also open **Dashboard → Evaluation runs**, choose retrieval-only or full
+evaluation, and click **Run evaluation**. The built-in sample requires matching, ready
+documents owned by the signed-in admin; the UI lists any missing titles. It searches all
+of that admin's knowledge bases, and model calls may incur costs. Status and results
+appear in the dashboard.
+
+The CLI instead requires `EVAL_OWNER_ID` in `.env` to be set to the UUID of the account
+holding the evaluation corpus. Both paths use the bundled sample questions and do not
+search across users. Apply database migrations and restart the API and worker after
+upgrading.
 
 ## MCP server
 
 ```bash
 python -m mcp_server.server        # stdio transport
 ```
+
 Register in any MCP client (Claude Desktop, VS Code) to expose `knowledge_search`
 and `list_documents` tools backed by the same retrieval pipeline. Set `MCP_OWNER_ID` in
 `.env` to the UUID of the service account whose documents the MCP server may access.
@@ -209,6 +231,7 @@ and `list_documents` tools backed by the same retrieval pipeline. Set `MCP_OWNER
 - [docs/architecture/implementation-roadmap.md](docs/architecture/implementation-roadmap.md) — architecture decisions, invariants, and phased delivery
 - [docs/architecture/knowledge-bases.md](docs/architecture/knowledge-bases.md) — user-owned collections and retrieval isolation
 - [docs/interview-guide.md](docs/interview-guide.md) — project walkthrough, interview answers, demo flow, and design trade-offs
+- [docs/project-deep-dive.md](docs/project-deep-dive.md) — complete start-to-end explanation, gap review, question bank, and resume bullets
 - [docs/ai/streaming.md](docs/ai/streaming.md) — real token streaming, moderation, and SSE flow
 - [docs/ai/ingestion.md](docs/ai/ingestion.md) — PDF/DOCX extraction, metadata, deduplication, and worker flow
 - [docs/ai/chunking-strategies.md](docs/ai/chunking-strategies.md) — fixed, recursive, semantic, and structure-aware chunking
@@ -221,13 +244,13 @@ and `list_documents` tools backed by the same retrieval pipeline. Set `MCP_OWNER
 
 ## Troubleshooting
 
-| Symptom | Fix |
-|---|---|
-| `documents` stuck in `pending` | Worker not running: `arq app.workers.worker.WorkerSettings` |
-| 401 on every request | Token expired — the frontend auto-refreshes; for curl, re-login |
-| 502 `AI provider is unavailable` | Azure OpenAI endpoint/key wrong, or deployment names mismatch |
-| Qdrant `collection not found` | API creates it at startup — restart API after Qdrant is up |
-| 429 responses | Rate limiter: 60 req/min per identity (tune in `.env`) |
+| Symptom                            | Fix                                                              |
+| ---------------------------------- | ---------------------------------------------------------------- |
+| `documents` stuck in `pending` | Worker not running: `arq app.workers.worker.WorkerSettings`    |
+| 401 on every request               | Token expired — the frontend auto-refreshes; for curl, re-login |
+| 502 `AI provider is unavailable` | Azure OpenAI endpoint/key wrong, or deployment names mismatch m |
+| Qdrant `collection not found`    | API creates it at startup — restart API after Qdrant is up      |
+| 429 responses                      | Rate limiter: 60 req/min per identity (tune in `.env`)         |
 
 ## Future improvements
 

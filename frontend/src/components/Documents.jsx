@@ -95,13 +95,25 @@ export default function Documents({
 
   return (
     <div className="documents">
-      <label className="upload">
-        Upload document to {knowledgeBaseId ? "selected knowledge base" : "all my documents"}
-        (pdf / docx / txt / md / html)
-        <input type="file" onChange={upload} accept=".pdf,.docx,.txt,.md,.html" />
-      </label>
+      <div className="page-heading">
+        <div>
+          <h2>Documents</h2>
+          <p>Manage the documents available to your knowledge assistant.</p>
+        </div>
+        <label className="upload">
+          <span aria-hidden="true">+</span> Upload document
+          <input
+            type="file"
+            onChange={upload}
+            accept=".pdf,.docx,.txt,.md,.html"
+            aria-label={`Upload document to ${knowledgeBaseId ? "selected knowledge base" : "all my documents"}`}
+          />
+        </label>
+      </div>
+      <p className="page-note">Supported formats: PDF, DOCX, TXT, Markdown and HTML.</p>
       {error && <div className="error">{error}</div>}
       {notice && <div className="document-notice">{notice}</div>}
+      <div className="table-scroll">
       <table>
         <thead>
           <tr>
@@ -155,6 +167,10 @@ export default function Documents({
           ))}
         </tbody>
       </table>
+      </div>
+      {!docs.length && !error && (
+        <p className="dashboard-empty">No documents yet. Upload a document to get started.</p>
+      )}
     </div>
   );
 }

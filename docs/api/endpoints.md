@@ -33,7 +33,14 @@ Status lifecycle: `pending → processing → ready | failed(error)`.
 | Method | Path | Notes |
 |---|---|---|
 | GET | /admin/usage?days=7 | cost/tokens/latency grouped by operation+model |
-| GET | /admin/evals | stored eval runs |
+| GET | /admin/evals | recent runs, including status and errors |
+| GET | /admin/evals/dataset | sample dataset requirements and missing ready documents for the signed-in admin |
+| POST | /admin/evals | `{ "kind": "retrieval" \| "full" }`; 202 queues an evaluation of the signed-in admin's documents |
+
+Only one UI evaluation per admin may be queued or running at a time. Runs progress
+through `pending`, `running`, and `completed` or `failed`; clients can poll
+`GET /admin/evals`. A missing required document returns 400, an active run returns 409,
+and queue failure returns 503.
 
 ## Health
 | GET /health | liveness |

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 1200 390" role="img" aria-labelledby="title description">
+  <title id="title">Cortex document ingestion flow</title>
+  <desc id="description">A document is validated and extracted by the API, stored as pending in PostgreSQL, queued in Redis, then processed by a worker that chunks and embeds it, stores chunks and vectors, and marks it ready or failed.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#64748b"/></marker>
+    <style>
+      text { font-family: Inter, Segoe UI, Arial, sans-serif; fill: #172033; }
+      .title { font-size: 26px; font-weight: 700; }
+      .label { font-size: 15px; font-weight: 700; }
+      .small { font-size: 12px; fill: #526179; }
+      .box { stroke-width: 1.5; rx: 13; }
+      .arrow { fill: none; stroke: #64748b; stroke-width: 2; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="1200" height="390" rx="20" fill="#f7f9fc"/>
+  <text x="40" y="48" class="title">Document ingestion: upload to searchable index</text>
+
+  <rect x="35" y="115" width="145" height="100" class="box" fill="#e8f1ff" stroke="#8bb4f5"/>
+  <text x="107" y="153" class="label" text-anchor="middle">Upload</text>
+  <text x="107" y="178" class="small" text-anchor="middle">PDF · DOCX · TXT</text>
+  <text x="107" y="196" class="small" text-anchor="middle">HTML · Markdown</text>
+
+  <rect x="220" y="115" width="165" height="100" class="box" fill="#e9f8f1" stroke="#77c69a"/>
+  <text x="302" y="153" class="label" text-anchor="middle">Validate + extract</text>
+  <text x="302" y="178" class="small" text-anchor="middle">Type · 20 MB cap</text>
+  <text x="302" y="196" class="small" text-anchor="middle">Text · SHA-256</text>
+
+  <rect x="425" y="115" width="155" height="100" class="box" fill="#e9f8f1" stroke="#77c69a"/>
+  <text x="502" y="153" class="label" text-anchor="middle">PostgreSQL</text>
+  <text x="502" y="178" class="small" text-anchor="middle">Document row</text>
+  <text x="502" y="196" class="small" text-anchor="middle">status: pending</text>
+
+  <rect x="620" y="115" width="145" height="100" class="box" fill="#fff0f0" stroke="#e99a9a"/>
+  <text x="692" y="153" class="label" text-anchor="middle">Redis / arq</text>
+  <text x="692" y="178" class="small" text-anchor="middle">Queue ingestion job</text>
+
+  <rect x="805" y="115" width="165" height="100" class="box" fill="#f0ebff" stroke="#a28ae8"/>
+  <text x="887" y="153" class="label" text-anchor="middle">Worker</text>
+  <text x="887" y="178" class="small" text-anchor="middle">Chunk + embed</text>
+  <text x="887" y="196" class="small" text-anchor="middle">Retries · 600 s timeout</text>
+
+  <rect x="1010" y="115" width="155" height="100" class="box" fill="#e8f1ff" stroke="#8bb4f5"/>
+  <text x="1087" y="153" class="label" text-anchor="middle">Qdrant</text>
+  <text x="1087" y="178" class="small" text-anchor="middle">Vector + scope payload</text>
+  <text x="1087" y="196" class="small" text-anchor="middle">Point ID = chunk ID</text>
+
+  <path d="M180 165 H215" class="arrow"/>
+  <path d="M385 165 H420" class="arrow"/>
+  <path d="M580 165 H615" class="arrow"/>
+  <path d="M765 165 H800" class="arrow"/>
+  <path d="M970 165 H1005" class="arrow"/>
+
+  <path d="M1087 215 V278 H520 V220" class="arrow"/>
+  <text x="790" y="270" class="small" text-anchor="middle">On success: persist chunk count, mark ready</text>
+  <path d="M880 215 V330 H520 V220" class="arrow" stroke="#c24141"/>
+  <text x="780" y="326" class="small" text-anchor="middle" fill="#9b2c2c">On failure: mark failed and retain an error for the UI</text>
+</svg>

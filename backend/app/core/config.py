@@ -6,8 +6,10 @@ variables (or a local .env file). Never hardcode secrets anywhere else.
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+INSECURE_JWT_SECRETS = {"dev-only-secret", "change-me-to-a-long-random-string"}
 
 
 class Settings(BaseSettings):
@@ -18,6 +20,7 @@ class Settings(BaseSettings):
     environment: str = "local"
     debug: bool = False
     api_v1_prefix: str = "/api/v1"
+    cors_origins: list[str] = ["http://localhost:5173"]
 
     # Data stores
     database_url: str = "postgresql+asyncpg://cortex:cortex@localhost:5432/cortex"
@@ -36,6 +39,8 @@ class Settings(BaseSettings):
     llm_api_key: str = ""           # provider=openai key (or gateway virtual key)
     llm_chat_model: str = "gpt-4o"  # provider=openai model names
     llm_embedding_model: str = "text-embedding-3-large"
+    llm_embedding_base_url: str = ""
+    llm_embedding_api_key: str = ""
 
     # Azure OpenAI
     azure_openai_endpoint: str = ""
@@ -73,6 +78,31 @@ class Settings(BaseSettings):
     # Observability
     otel_enabled: bool = False
     otel_exporter_otlp_endpoint: str = "http://localhost:4317"
+
+    @property
+    def embedding_model_name(self) -> str:
+        if self.llm_provider == "azure" and not self.llm_embedding_base_url:
+            return self.azure_openai_embedding_deployment
+        return self.llm_embedding_model
+
+    @model_validator(mode="after")
+    def _validate_embedding_endpoint(self) -> "Settings":
+        if bool(self.llm_embedding_base_url) != bool(self.llm_embedding_api_key):
+            raise ValueError(
+                "LLM_EMBEDDING_BASE_URL and LLM_EMBEDDING_API_KEY must be set together"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _reject_insecure_secrets(self) -> "Settings":
+        if self.environment not in {"local", "test", "ci"} and (
+            self.jwt_secret_key in INSECURE_JWT_SECRETS or len(self.jwt_secret_key) < 32
+        ):
+            raise ValueError(
+                "JWT_SECRET_KEY must be a unique value of at least 32 characters "
+                f"when ENVIRONMENT={self.environment!r}"
+            )
+        return self
 
 
 @lru_cache

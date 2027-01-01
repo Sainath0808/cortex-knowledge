@@ -54,7 +54,8 @@ async def llm_rerank(query: str, chunks: list[ScoredChunk], *, top_k: int = 5) -
             return chunk, float(json.loads(result.content)["score"])
         except Exception as e:
             logger.warning("rerank_score_failed", chunk_id=chunk.chunk_id, error=str(e))
-            return chunk, chunk.score * 10  # fall back to (scaled) vector score
+            # Failed chunks rank after every successfully scored chunk, keeping fused order.
+            return chunk, -1.0 + chunk.score
 
     scored = await asyncio.gather(*(score(c) for c in chunks))
     ranked = sorted(scored, key=lambda cs: cs[1], reverse=True)

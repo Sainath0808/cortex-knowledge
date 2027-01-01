@@ -1,8 +1,26 @@
 # Cortex Interview and Project Defense Guide
 
+For the full start-to-end explanation, gap review, and 50+ question bank, see
+[project-deep-dive.md](project-deep-dive.md).
+
 Use this guide to explain the project clearly, demonstrate the architecture, and discuss
 engineering trade-offs honestly. Be precise about what has been implemented versus what
 still needs a live end-to-end verification.
+
+## Problem and outcome
+
+**Problem:** Employees need answers from policies and other documents, but finding the
+right information across files takes effort. General-purpose AI may also answer without
+using the organization's documents or showing where its answer came from.
+
+**Solution:** Cortex lets users upload documents into knowledge bases and ask questions in
+natural language. It searches relevant document content and provides an answer with
+source citations.
+
+**Outcome for a demo:** In a sample end-to-end test, Cortex indexed a notebook policy and
+correctly answered that staff could borrow up to seven notebooks per month and should
+return them to the Blue Cabinet, citing the policy. This demonstrates the workflow, not
+measured production accuracy or time savings.
 
 ## 30-second introduction
 
